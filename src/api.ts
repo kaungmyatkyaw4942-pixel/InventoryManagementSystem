@@ -26,7 +26,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     throw new Error(
-      `API server returned unexpected response (${res.status}). Please restart the server (npm start / npm run dev).`
+      `API server error (${res.status}). Check server logs or Vercel DATABASE_URL environment variable.`
     );
   }
   const data = await res.json().catch(() => ({}));

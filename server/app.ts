@@ -140,6 +140,18 @@ async function applySessionLeftovers(
   return totalItemSales + changeTaken;
 }
 
+// Health check (works even before DB is configured)
+app.get('/api/health', (_req, res) => {
+  const hasDatabaseUrl = Boolean(
+    process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim()
+  );
+  res.json({
+    ok: true,
+    mode: hasDatabaseUrl ? 'postgres' : 'sqlite',
+    vercel: Boolean(process.env.VERCEL),
+  });
+});
+
 // Auth routes (Login only; no public self-registration)
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body ?? {};

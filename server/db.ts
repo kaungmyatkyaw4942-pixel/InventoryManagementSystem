@@ -120,7 +120,8 @@ function createPostgresAdapter(connectionString: string): DbAdapter {
 }
 
 async function createSqliteAdapter(): Promise<DbAdapter> {
-  const { DatabaseSync } = await import('node:sqlite');
+  const sqliteModuleName = 'node:' + 'sqlite';
+  const { DatabaseSync } = (await import(sqliteModuleName)) as typeof import('node:sqlite');
   const dataDir = path.resolve(process.cwd(), 'data');
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -369,6 +370,11 @@ export async function getDb(): Promise<DbAdapter> {
     initPromise = (async () => {
       const connectionString =
         process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim() || '';
+      if (!connectionString && process.env.VERCEL) {
+        throw new Error(
+          'DATABASE_URL is not configured in Vercel Environment Variables. Please add your Neon PostgreSQL connection string and redeploy.'
+        );
+      }
       const adapter = connectionString
         ? createPostgresAdapter(connectionString)
         : await createSqliteAdapter();
