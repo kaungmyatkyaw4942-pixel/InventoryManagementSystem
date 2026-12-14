@@ -5,7 +5,8 @@ import express from "express";
 import crypto from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
-import { Pool } from "pg";
+import pg from "pg";
+var { Pool } = pg;
 function normalizeParams(params) {
   return params.map((p) => {
     if (p === void 0) return null;

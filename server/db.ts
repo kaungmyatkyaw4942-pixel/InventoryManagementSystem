@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
-import { Pool, type PoolClient } from 'pg';
+import pg, { type Pool as PgPool, type PoolClient } from 'pg';
+
+const { Pool } = pg;
 
 export type SqlParam = string | number | null;
 
@@ -55,7 +57,7 @@ function toPgSql(sql: string): string {
   return out;
 }
 
-function makePgExecutor(client: Pool | PoolClient): DbExecutor {
+function makePgExecutor(client: PgPool | PoolClient): DbExecutor {
   return {
     async all<T = Record<string, unknown>>(sql: string, ...params: SqlParam[]): Promise<T[]> {
       const res = await client.query(toPgSql(sql), normalizeParams(params));
