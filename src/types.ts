@@ -88,6 +88,7 @@ export interface InventoryItemSummary {
 
 export interface InventorySummaryResponse {
   items: InventoryItemSummary[];
+  latest_inventory_update: InventoryUpdateRecord | null;
   extra_pack_summary: {
     total_extra_pack_start: number;
     total_extra_pack_left: number;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PackageSearch, Search } from 'lucide-react';
+import { Clock, PackageSearch, Search, UserCheck } from 'lucide-react';
 import { apiRequest, formatMoney } from '../api';
 import { StatCard } from '../components/StatCard';
 import type { InventorySummaryResponse } from '../types';
@@ -64,6 +64,68 @@ export function SeeInventoryPage() {
           subtext={`Total Units Sold: ${formatMoney(totalUnitsSold)}`}
           accent="red"
         />
+      </div>
+
+      {/* Latest Update Inventory Record */}
+      <div className="rounded-2xl border-2 border-zinc-950 bg-yellow-50 p-5 shadow-[4px_4px_0px_0px_#dc2626] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-red-600 pb-2">
+          <h3 className="text-lg font-black text-red-700">
+            Latest Update Inventory (နောက်ဆုံး Update လုပ်ခဲ့သည့်စာရင်း)
+          </h3>
+          {data?.latest_inventory_update && (
+            <div className="flex flex-wrap items-center gap-3 text-xs font-extrabold">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-950 bg-yellow-200 px-2.5 py-1 text-zinc-950">
+                <Clock className="h-3.5 w-3.5 text-red-700" />
+                {data.latest_inventory_update.update_date} · {data.latest_inventory_update.update_time}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-950 bg-red-600 px-2.5 py-1 text-yellow-50">
+                <UserCheck className="h-3.5 w-3.5" />
+                {data.latest_inventory_update.updater_name} (@{data.latest_inventory_update.updater_username})
+              </span>
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <p className="text-sm font-bold">Loading latest update...</p>
+        ) : !data?.latest_inventory_update ? (
+          <p className="text-sm font-bold text-zinc-800">
+            Update Inventory မှတ်တမ်း မရှိသေးပါ။
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {data.latest_inventory_update.items.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border-2 border-zinc-950 bg-yellow-100 px-3.5 py-2 text-sm font-bold"
+                >
+                  <span className="font-black text-zinc-950">{item.item_name}:</span>{' '}
+                  <span className="font-black text-red-700">{formatMoney(item.current_left)}</span>{' '}
+                  <span className="text-xs text-zinc-700">Left</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4 text-xs font-bold text-zinc-800">
+              <span>
+                Extra Pack Left:{' '}
+                <strong className="text-red-700">
+                  {data.latest_inventory_update.extra_pack_left}
+                </strong>
+              </span>
+              {data.latest_inventory_update.linked_sale_date && (
+                <span>
+                  Linked Sale Date: <strong>{data.latest_inventory_update.linked_sale_date}</strong>
+                </span>
+              )}
+              {data.latest_inventory_update.note && (
+                <span>
+                  Note: <strong>{data.latest_inventory_update.note}</strong>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border-2 border-zinc-950 bg-yellow-50 p-5 shadow-[4px_4px_0px_0px_#09090b] space-y-4">

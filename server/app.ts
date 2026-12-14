@@ -1111,8 +1111,54 @@ app.get('/api/inventory/summary', requireAuth, async (_req, res) => {
      FROM daily_sales`
   );
 
+  const latestUpdateMeta = await db.get<{
+    id: number;
+    update_date: string;
+    update_time: string;
+    updater_name: string;
+    updater_username: string;
+    extra_pack_left: number;
+    daily_sale_id: number | null;
+    linked_sale_date: string | null;
+    note: string;
+    created_at: string;
+  }>(
+    `SELECT u.*, ds.sale_date AS linked_sale_date
+     FROM inventory_updates u
+     LEFT JOIN daily_sales ds ON ds.id = u.daily_sale_id
+     ORDER BY u.update_date DESC, u.update_time DESC, u.id DESC
+     LIMIT 1`
+  );
+
+  let latestInventoryUpdate = null;
+  if (latestUpdateMeta) {
+    const latestItems = await db.all<{
+      id: number;
+      update_id: number;
+      item_name: string;
+      current_left: number;
+    }>(
+      'SELECT * FROM inventory_update_items WHERE update_id = ? ORDER BY id ASC',
+      Number(latestUpdateMeta.id)
+    );
+    latestInventoryUpdate = {
+      ...latestUpdateMeta,
+      id: Number(latestUpdateMeta.id),
+      extra_pack_left: Number(latestUpdateMeta.extra_pack_left),
+      daily_sale_id:
+        latestUpdateMeta.daily_sale_id !== null ? Number(latestUpdateMeta.daily_sale_id) : null,
+      items: latestItems.map((i) => ({
+        ...i,
+        id: Number(i.id),
+        update_id: Number(i.update_id),
+        current_left: Number(i.current_left),
+      })),
+    };
+  }
+
   res.json({
     items,
+    latest_inventory_update: latestInventoryUpdate,
     extra_pack_summary: {
       total_extra_pack_start: Number(extraRow?.total_extra_pack_start ?? 0),
       total_extra_pack_left: Number(extraRow?.total_extra_pack_left ?? 0),
