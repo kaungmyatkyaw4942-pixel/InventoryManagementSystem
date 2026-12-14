@@ -170,17 +170,21 @@ async function createSqliteAdapter(): Promise<DbAdapter> {
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex');
   return `${salt}:${hash}`;
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
   const [salt, originalHash] = stored.split(':');
   if (!salt || !originalHash) return false;
-  const hashBuffer = crypto.scryptSync(password, salt, 64);
+  const hashBuffer = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
   const originalBuffer = Buffer.from(originalHash, 'hex');
   if (hashBuffer.length !== originalBuffer.length) return false;
   return crypto.timingSafeEqual(hashBuffer, originalBuffer);
+}
+
+export function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 let dbInstance: DbAdapter | null = null;

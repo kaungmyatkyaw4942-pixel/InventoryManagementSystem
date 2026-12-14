@@ -160,14 +160,14 @@ export function AdminAccountsPage() {
 
           <div>
             <label className="mb-1 block text-xs font-extrabold uppercase text-zinc-950">
-              Password (min 4 chars)
+              Password (min 6 chars)
             </label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password"
-              minLength={4}
+              minLength={6}
               required
               className="w-full rounded-lg border-2 border-zinc-950 bg-white px-3 py-2 text-sm font-bold text-zinc-950 focus:border-red-600 focus:outline-none"
             />
@@ -294,13 +294,13 @@ export function AdminAccountsPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-extrabold uppercase text-zinc-950">
-              New Password (min 4 chars) *
+              New Password (min 6 chars) *
             </label>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              minLength={4}
+              minLength={6}
               required
               className="w-full rounded-lg border-2 border-zinc-950 bg-white px-3 py-2 text-sm font-bold"
             />

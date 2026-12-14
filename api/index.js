@@ -138,16 +138,19 @@ async function createSqliteAdapter() {
 }
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 }).toString("hex");
   return `${salt}:${hash}`;
 }
 function verifyPassword(password, stored) {
   const [salt, originalHash] = stored.split(":");
   if (!salt || !originalHash) return false;
-  const hashBuffer = crypto.scryptSync(password, salt, 64);
+  const hashBuffer = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
   const originalBuffer = Buffer.from(originalHash, "hex");
   if (hashBuffer.length !== originalBuffer.length) return false;
   return crypto.timingSafeEqual(hashBuffer, originalBuffer);
+}
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
 }
 var dbInstance = null;
 var initPromise = null;
@@ -353,11 +356,12 @@ import crypto2 from "node:crypto";
 async function createSession(userId) {
   const db = await getDb();
   const token = crypto2.randomBytes(32).toString("hex");
+  const tokenHash = hashToken(token);
   const now = /* @__PURE__ */ new Date();
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1e3);
   await db.run(
     "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
-    token,
+    tokenHash,
     userId,
     now.toISOString(),
     expires.toISOString()
@@ -373,19 +377,20 @@ async function requireAuth(req, res, next) {
   }
   try {
     const db = await getDb();
+    const tokenHash = hashToken(token);
     const row = await db.get(
       `SELECT u.id, u.username, u.full_name, u.role, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`,
-      token
+      tokenHash
     );
     if (!row) {
       res.status(401).json({ error: "Invalid or expired session" });
       return;
     }
     if (new Date(row.expires_at).getTime() < Date.now()) {
-      await db.run("DELETE FROM sessions WHERE token = ?", token);
+      await db.run("DELETE FROM sessions WHERE token = ?", tokenHash);
       res.status(401).json({ error: "Session expired" });
       return;
     }
@@ -396,6 +401,7 @@ async function requireAuth(req, res, next) {
       role: row.role
     };
     req.token = token;
+    req.tokenHash = tokenHash;
     next();
   } catch (err) {
     next(err);
@@ -415,7 +421,22 @@ function requireAdmin(req, res, next) {
 
 // server/app.ts
 var app = express();
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
 app.use(express.json());
+var loginAttempts = /* @__PURE__ */ new Map();
+var LOGIN_WINDOW_MS = 15 * 60 * 1e3;
+var MAX_FAILED_LOGINS = 10;
+function getLoginAttemptKey(req, username) {
+  const forwarded = req.headers["x-forwarded-for"];
+  const ip = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : req.ip || "local";
+  return `${ip}:${username.toLowerCase()}`;
+}
 function normalizeSaleRow(row) {
   return {
     ...row,
@@ -524,15 +545,31 @@ app.post("/api/auth/login", async (req, res) => {
     res.status(400).json({ error: "Username and password are required" });
     return;
   }
+  const cleanUsername = username.trim();
+  const attemptKey = getLoginAttemptKey(req, cleanUsername);
+  const nowMs = Date.now();
+  const currentAttempt = loginAttempts.get(attemptKey);
+  if (currentAttempt && currentAttempt.resetAt > nowMs && currentAttempt.count >= MAX_FAILED_LOGINS) {
+    res.status(429).json({
+      error: "Too many failed login attempts. Please try again in 15 minutes."
+    });
+    return;
+  }
   const db = await getDb();
   const user = await db.get(
     "SELECT id, username, full_name, password_hash, role FROM users WHERE username = ?",
-    username.trim()
+    cleanUsername
   );
   if (!user || !verifyPassword(password, user.password_hash)) {
+    const nextCount = currentAttempt && currentAttempt.resetAt > nowMs ? currentAttempt.count + 1 : 1;
+    loginAttempts.set(attemptKey, {
+      count: nextCount,
+      resetAt: currentAttempt && currentAttempt.resetAt > nowMs ? currentAttempt.resetAt : nowMs + LOGIN_WINDOW_MS
+    });
     res.status(401).json({ error: "Invalid username or password" });
     return;
   }
+  loginAttempts.delete(attemptKey);
   const token = await createSession(Number(user.id));
   res.json({
     token,
@@ -549,8 +586,8 @@ app.get("/api/auth/me", requireAuth, (req, res) => {
 });
 app.post("/api/auth/change-password", requireAuth, async (req, res) => {
   const { current_password, new_password } = req.body ?? {};
-  if (typeof current_password !== "string" || typeof new_password !== "string" || new_password.length < 4) {
-    res.status(400).json({ error: "Current password and new password (min 4 chars) are required" });
+  if (typeof current_password !== "string" || typeof new_password !== "string" || new_password.length < 6) {
+    res.status(400).json({ error: "Current password and new password (min 6 chars) are required" });
     return;
   }
   const db = await getDb();
@@ -567,12 +604,19 @@ app.post("/api/auth/change-password", requireAuth, async (req, res) => {
     hashPassword(new_password),
     req.user.id
   );
+  if (req.tokenHash) {
+    await db.run(
+      "DELETE FROM sessions WHERE user_id = ? AND token != ?",
+      req.user.id,
+      req.tokenHash
+    );
+  }
   res.json({ ok: true });
 });
 app.post("/api/auth/logout", requireAuth, async (req, res) => {
-  if (req.token) {
+  if (req.tokenHash) {
     const db = await getDb();
-    await db.run("DELETE FROM sessions WHERE token = ?", req.token);
+    await db.run("DELETE FROM sessions WHERE token = ?", req.tokenHash);
   }
   res.json({ ok: true });
 });
@@ -589,8 +633,8 @@ app.get("/api/admin/users", requireAuth, requireAdmin, async (_req, res) => {
 });
 app.post("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
   const { username, full_name, password, role } = req.body ?? {};
-  if (typeof username !== "string" || typeof full_name !== "string" || typeof password !== "string" || !username.trim() || !full_name.trim() || password.length < 4) {
-    res.status(400).json({ error: "Username, full name, and password (min 4 chars) are required" });
+  if (typeof username !== "string" || typeof full_name !== "string" || typeof password !== "string" || !username.trim() || !full_name.trim() || password.length < 6) {
+    res.status(400).json({ error: "Username, full name, and password (min 6 chars) are required" });
     return;
   }
   const db = await getDb();

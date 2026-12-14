@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { getDb } from './db.ts';
+import { getDb, hashToken } from './db.ts';
 
 export interface AuthUser {
   id: number;
@@ -12,16 +12,18 @@ export interface AuthUser {
 export interface AuthedRequest extends Request {
   user?: AuthUser;
   token?: string;
+  tokenHash?: string;
 }
 
 export async function createSession(userId: number): Promise<string> {
   const db = await getDb();
   const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashToken(token);
   const now = new Date();
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   await db.run(
     'INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
-    token,
+    tokenHash,
     userId,
     now.toISOString(),
     expires.toISOString()
@@ -44,12 +46,13 @@ export async function requireAuth(
 
   try {
     const db = await getDb();
+    const tokenHash = hashToken(token);
     const row = await db.get<AuthUser & { expires_at: string }>(
       `SELECT u.id, u.username, u.full_name, u.role, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`,
-      token
+      tokenHash
     );
 
     if (!row) {
@@ -58,7 +61,7 @@ export async function requireAuth(
     }
 
     if (new Date(row.expires_at).getTime() < Date.now()) {
-      await db.run('DELETE FROM sessions WHERE token = ?', token);
+      await db.run('DELETE FROM sessions WHERE token = ?', tokenHash);
       res.status(401).json({ error: 'Session expired' });
       return;
     }
@@ -70,6 +73,7 @@ export async function requireAuth(
       role: row.role,
     };
     req.token = token;
+    req.tokenHash = tokenHash;
     next();
   } catch (err) {
     next(err);

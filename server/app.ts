@@ -3,7 +3,24 @@ import { getDb, hashPassword, verifyPassword, type DbExecutor } from './db.ts';
 import { createSession, requireAdmin, requireAuth, type AuthedRequest } from './auth.ts';
 
 export const app = express();
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
 app.use(express.json());
+
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILED_LOGINS = 10;
+
+function getLoginAttemptKey(req: Request, username: string): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  const ip = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : req.ip || 'local';
+  return `${ip}:${username.toLowerCase()}`;
+}
 
 interface DailySaleRow {
   id: number;
@@ -160,6 +177,17 @@ app.post('/api/auth/login', async (req, res) => {
     return;
   }
 
+  const cleanUsername = username.trim();
+  const attemptKey = getLoginAttemptKey(req, cleanUsername);
+  const nowMs = Date.now();
+  const currentAttempt = loginAttempts.get(attemptKey);
+  if (currentAttempt && currentAttempt.resetAt > nowMs && currentAttempt.count >= MAX_FAILED_LOGINS) {
+    res.status(429).json({
+      error: 'Too many failed login attempts. Please try again in 15 minutes.',
+    });
+    return;
+  }
+
   const db = await getDb();
   const user = await db.get<{
     id: number;
@@ -169,14 +197,21 @@ app.post('/api/auth/login', async (req, res) => {
     role: 'admin' | 'seller';
   }>(
     'SELECT id, username, full_name, password_hash, role FROM users WHERE username = ?',
-    username.trim()
+    cleanUsername
   );
 
   if (!user || !verifyPassword(password, user.password_hash)) {
+    const nextCount =
+      currentAttempt && currentAttempt.resetAt > nowMs ? currentAttempt.count + 1 : 1;
+    loginAttempts.set(attemptKey, {
+      count: nextCount,
+      resetAt: currentAttempt && currentAttempt.resetAt > nowMs ? currentAttempt.resetAt : nowMs + LOGIN_WINDOW_MS,
+    });
     res.status(401).json({ error: 'Invalid username or password' });
     return;
   }
 
+  loginAttempts.delete(attemptKey);
   const token = await createSession(Number(user.id));
   res.json({
     token,
@@ -198,9 +233,9 @@ app.post('/api/auth/change-password', requireAuth, async (req: AuthedRequest, re
   if (
     typeof current_password !== 'string' ||
     typeof new_password !== 'string' ||
-    new_password.length < 4
+    new_password.length < 6
   ) {
-    res.status(400).json({ error: 'Current password and new password (min 4 chars) are required' });
+    res.status(400).json({ error: 'Current password and new password (min 6 chars) are required' });
     return;
   }
 
@@ -219,13 +254,20 @@ app.post('/api/auth/change-password', requireAuth, async (req: AuthedRequest, re
     hashPassword(new_password),
     req.user!.id
   );
+  if (req.tokenHash) {
+    await db.run(
+      'DELETE FROM sessions WHERE user_id = ? AND token != ?',
+      req.user!.id,
+      req.tokenHash
+    );
+  }
   res.json({ ok: true });
 });
 
 app.post('/api/auth/logout', requireAuth, async (req: AuthedRequest, res) => {
-  if (req.token) {
+  if (req.tokenHash) {
     const db = await getDb();
-    await db.run('DELETE FROM sessions WHERE token = ?', req.token);
+    await db.run('DELETE FROM sessions WHERE token = ?', req.tokenHash);
   }
   res.json({ ok: true });
 });
@@ -251,9 +293,9 @@ app.post('/api/admin/users', requireAuth, requireAdmin, async (req: AuthedReques
     typeof password !== 'string' ||
     !username.trim() ||
     !full_name.trim() ||
-    password.length < 4
+    password.length < 6
   ) {
-    res.status(400).json({ error: 'Username, full name, and password (min 4 chars) are required' });
+    res.status(400).json({ error: 'Username, full name, and password (min 6 chars) are required' });
     return;
   }
 
