@@ -45,10 +45,6 @@ export function LoginPage() {
           <p className="mt-1">
             Public Register မရှိပါ။ Admin က ဖန်တီးပေးထားသော Account ဖြင့်သာ Login ဝင်ရပါမည်။
           </p>
-          <p className="mt-1.5 font-bold text-red-700">
-            Default Admin → Username: <span className="underline text-zinc-950">admin</span> / Password:{' '}
-            <span className="underline text-zinc-950">admin123</span>
-          </p>
         </div>
 
         {error && (

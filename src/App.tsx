@@ -8,9 +8,7 @@ import { AddProductPage } from './pages/AddProductPage';
 import { SalePage } from './pages/SalePage';
 import { UpdateInventoryPage } from './pages/UpdateInventoryPage';
 import { SeeInventoryPage } from './pages/SeeInventoryPage';
-import { CalculateProfitPage } from './pages/CalculateProfitPage';
 import { MonthlyReportPage } from './pages/MonthlyReportPage';
-import { YearlyReportPage } from './pages/YearlyReportPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -65,9 +63,7 @@ export function App() {
             <Route path="sale" element={<SalePage />} />
             <Route path="update-inventory" element={<UpdateInventoryPage />} />
             <Route path="inventory" element={<SeeInventoryPage />} />
-            <Route path="profit" element={<CalculateProfitPage />} />
             <Route path="monthly-report" element={<MonthlyReportPage />} />
-            <Route path="yearly-report" element={<YearlyReportPage />} />
             <Route
               path="admin/accounts"
               element={

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2, UserPlus, ShieldCheck, UserCheck } from 'lucide-react';
+import { Trash2, UserPlus, ShieldCheck, UserCheck, KeyRound } from 'lucide-react';
 import { apiRequest, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type { User, UserRole } from '../types';
@@ -16,6 +16,10 @@ export function AdminAccountsPage() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('seller');
   const [submitting, setSubmitting] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
 
   async function loadUsers() {
     try {
@@ -69,6 +73,29 @@ export function AdminAccountsPage() {
       setSuccess(`Deleted account "${target.username}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete account');
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    setChangingPassword(true);
+    try {
+      await apiRequest('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setSuccess('Your admin password has been updated.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update password');
+    } finally {
+      setChangingPassword(false);
     }
   }
 
@@ -241,6 +268,52 @@ export function AdminAccountsPage() {
           )}
         </div>
       </div>
+
+      {/* Change Admin Password */}
+      <form
+        onSubmit={handleChangePassword}
+        className="rounded-2xl border-2 border-zinc-950 bg-yellow-50 p-5 shadow-[4px_4px_0px_0px_#09090b] space-y-4"
+      >
+        <div className="flex items-center gap-2 border-b-2 border-red-600 pb-3">
+          <KeyRound className="h-5 w-5 text-red-700" />
+          <h3 className="text-lg font-black text-red-700">Change My Password</h3>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase text-zinc-950">
+              Current Password *
+            </label>
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              className="w-full rounded-lg border-2 border-zinc-950 bg-white px-3 py-2 text-sm font-bold"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-extrabold uppercase text-zinc-950">
+              New Password (min 4 chars) *
+            </label>
+            <input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              minLength={4}
+              required
+              className="w-full rounded-lg border-2 border-zinc-950 bg-white px-3 py-2 text-sm font-bold"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={changingPassword}
+            className="rounded-xl border-2 border-zinc-950 bg-red-600 px-5 py-2.5 text-sm font-black uppercase text-yellow-50 shadow-[3px_3px_0px_0px_#09090b] hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+          >
+            {changingPassword ? 'Updating...' : 'Update Password'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

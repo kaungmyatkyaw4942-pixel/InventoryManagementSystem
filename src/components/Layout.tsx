@@ -5,9 +5,7 @@ import {
   ShoppingCart,
   RefreshCw,
   PackageSearch,
-  Calculator,
   CalendarDays,
-  BarChart3,
   UserCog,
   LogOut,
   Menu,
@@ -17,13 +15,11 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 const useCaseLinks = [
-  { to: '/add-product', label: 'Add New Product', icon: PlusCircle },
-  { to: '/sale', label: 'Sale', icon: ShoppingCart },
+  { to: '/add-product', label: 'Purchase (အဝယ်)', icon: PlusCircle },
+  { to: '/sale', label: 'Daily Sale (အရောင်း)', icon: ShoppingCart },
   { to: '/update-inventory', label: 'Update Inventory', icon: RefreshCw },
   { to: '/inventory', label: 'See Inventory', icon: PackageSearch },
-  { to: '/profit', label: 'Calculate Profit', icon: Calculator },
   { to: '/monthly-report', label: 'Monthly Report', icon: CalendarDays },
-  { to: '/yearly-report', label: 'Yearly Report', icon: BarChart3 },
 ];
 
 export function Layout() {

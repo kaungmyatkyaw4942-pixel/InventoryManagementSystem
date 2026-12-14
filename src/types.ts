@@ -9,130 +9,120 @@ export interface User {
   created_by_username?: string | null;
 }
 
-export interface Product {
+export interface PurchaseRecord {
   id: number;
-  name: string;
-  sku: string;
-  category: string;
-  quantity: number;
-  investment_unit_cost: number;
-  total_investment: number;
-  sale_price: number;
+  purchase_date: string;
+  item_name: string;
+  price_per_viss: number;
+  qty_viss: number;
+  total_cost: number;
+  note: string;
   created_by_username?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface SaleRecord {
+export interface DailySaleItem {
   id: number;
-  product_id: number;
-  product_name: string;
-  product_sku: string;
-  quantity: number;
-  sale_price: number;
-  subtotal: number;
-  home_money: number;
-  total: number;
-  note: string;
-  sold_by_username?: string | null;
-  sale_date: string;
+  daily_sale_id: number;
+  item_name: string;
+  starting_qty: number;
+  unit_price: number;
+  ending_qty: number | null;
+  sold_qty: number | null;
+  sales_amount: number | null;
 }
 
-export interface InventoryMovement {
+export interface DailySaleSession {
   id: number;
-  product_id: number;
-  product_name: string;
-  product_sku: string;
-  movement_type: 'initial' | 'added' | 'sold';
-  quantity: number;
-  unit_price: number;
-  total_amount: number;
-  sale_id: number | null;
+  sale_date: string;
+  extra_pack_start: number;
+  change_taken: number;
+  cash_returned: number | null;
+  extra_pack_left: number | null;
+  net_sales_revenue: number;
+  expected_total_cash: number | null;
+  leftovers_recorded: number;
+  status: 'out' | 'returned';
   note: string;
   created_by_username?: string | null;
   created_at: string;
+  updated_at: string;
+  items: DailySaleItem[];
 }
 
-export interface ProfitItem {
+export interface InventoryUpdateItem {
   id: number;
-  name: string;
-  sku: string;
-  current_stock: number;
-  investment_unit_cost: number;
-  total_investment: number;
-  sale_price: number;
+  update_id: number;
+  item_name: string;
+  current_left: number;
+}
+
+export interface InventoryUpdateRecord {
+  id: number;
+  update_date: string;
+  update_time: string;
+  updater_name: string;
+  updater_username: string;
+  extra_pack_left: number;
+  daily_sale_id: number | null;
+  linked_sale_date?: string | null;
+  note: string;
+  created_at: string;
+  items: InventoryUpdateItem[];
+}
+
+export interface InventoryItemSummary {
+  item_name: string;
+  total_purchased_viss: number;
+  total_purchase_cost: number;
+  avg_price_per_viss: number;
+  purchase_count: number;
+  last_purchase_date: string | null;
+  total_units_taken: number;
+  total_units_sold: number;
+  latest_units_left: number | null;
+  total_item_sales_revenue: number;
+  last_sale_date: string | null;
+}
+
+export interface InventorySummaryResponse {
+  items: InventoryItemSummary[];
+  extra_pack_summary: {
+    total_extra_pack_start: number;
+    total_extra_pack_left: number;
+    sessions_count: number;
+  };
+}
+
+export interface MonthlyReportItemRow {
+  item_name: string;
+  purchased_viss: number;
+  total_purchase_cost: number;
+  units_taken: number;
   units_sold: number;
-  gross_revenue: number;
-  total_home_money: number;
-  net_sales_total: number;
-  cogs: number;
-  gross_profit: number;
-  net_profit_after_home: number;
+  units_left: number;
+  item_sales_revenue: number;
+  net_difference: number;
 }
 
-export interface ProfitReport {
-  summary: {
-    total_investment: number;
-    total_cogs: number;
-    total_gross_revenue: number;
-    total_home_money: number;
-    total_net_sales: number;
-    total_gross_profit: number;
-    total_net_profit_after_home: number;
-    total_units_sold: number;
-  };
-  items: ProfitItem[];
-}
-
-export interface MonthlyReport {
+export interface MonthlyReportResponse {
   summary: {
     month: string;
-    total_sales_count: number;
-    total_units_sold: number;
-    total_gross_revenue: number;
-    total_home_money: number;
-    total_net_sales: number;
-    total_cogs: number;
-    total_investment_added: number;
-    total_units_added: number;
-    estimated_profit: number;
+    total_purchase_cost: number;
+    total_purchased_viss: number;
+    purchase_entries_count: number;
+    total_cash_returned: number;
+    total_change_taken: number;
+    total_net_sales_revenue: number;
+    total_itemized_sales_revenue: number;
+    total_extra_pack_start: number;
+    total_extra_pack_left: number;
+    sale_sessions_count: number;
+    pending_leftover_sessions: number;
+    monthly_profit: number;
   };
-  sales: Array<SaleRecord & { investment_unit_cost: number }>;
-  added_movements: Array<{
-    id: number;
-    product_name: string;
-    product_sku: string;
-    movement_type: string;
-    quantity: number;
-    unit_price: number;
-    total_amount: number;
-    created_at: string;
-  }>;
-}
-
-export interface YearlyReport {
-  summary: {
-    year: string;
-    sales_count: number;
-    units_sold: number;
-    gross_revenue: number;
-    home_money: number;
-    net_sales: number;
-    cogs: number;
-    profit: number;
-    units_added: number;
-    investment_added: number;
-  };
-  months: Array<{
-    month: string;
-    sales_count: number;
-    units_sold: number;
-    gross_revenue: number;
-    home_money: number;
-    net_sales: number;
-    cogs: number;
-    profit: number;
-    units_added: number;
-    investment_added: number;
-  }>;
+  per_item: MonthlyReportItemRow[];
+  purchases: PurchaseRecord[];
+  daily_sales: DailySaleSession[];
 }

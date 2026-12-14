@@ -23,6 +23,12 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
 
   const res = await fetch(path, { ...options, headers });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      `API server returned unexpected response (${res.status}). Please restart the server (npm start / npm run dev).`
+    );
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Request failed (${res.status})`);
